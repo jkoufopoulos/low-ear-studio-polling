@@ -1,0 +1,11 @@
+{
+  "name": "low-ear-studio-polling",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "check": "node check.js"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
