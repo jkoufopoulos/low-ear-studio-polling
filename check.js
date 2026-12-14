@@ -4,9 +4,8 @@ const path = require('path');
 
 const MARI_SERVICE_URL =
   'https://book.squareup.com/appointments/zbvzbuz25b9r6z/location/LRWQKZNKPXCD0/services/G4P4XW7RTRP7UZ6WESQANXUI';
-// TEMP: widened to Dec 30 for an e2e true-positive test against the known
-// Dec 29 opening. Must be reverted to Dec 24 after the test run.
-const CUTOFF = new Date('2026-12-30T23:59:59-05:00');
+// Dec 24 end-of-day in America/New_York (EST, UTC-5 in December).
+const CUTOFF = new Date('2026-12-24T23:59:59-05:00');
 const BOOKING_URL = 'https://book.squareup.com/appointments/zbvzbuz25b9r6z/location/LRWQKZNKPXCD0/availability';
 const STATE_PATH = path.join(__dirname, 'state.json');
 
