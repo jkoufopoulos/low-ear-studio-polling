@@ -27,30 +27,42 @@ function parseEarliestDate(label) {
   return new Date(`${month} ${day}, 2026 00:00:00-05:00`);
 }
 
+async function readNoAvailabilityLabel(page) {
+  const noAvailLocator = page.getByText(/No availability until/);
+  const count = await noAvailLocator.count();
+  return count > 0 ? (await noAvailLocator.first().textContent()).trim() : null;
+}
+
 async function checkAvailability(page) {
   await page.goto(MARI_SERVICE_URL);
   await page.getByRole('listbox', { name: 'Options' }).getByRole('option').first().click();
-  await page.getByRole('button', { name: 'Add' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
 
-  const noAvailLocator = page.getByText(/No availability until/);
-  await Promise.race([
-    noAvailLocator.first().waitFor({ state: 'visible', timeout: 20000 }).catch(() => {}),
-    page.getByRole('heading', { name: /^Today,/ }).waitFor({ state: 'visible', timeout: 20000 }).catch(() => {}),
-  ]);
+  await page.getByRole('grid').waitFor({ state: 'visible', timeout: 20000 });
 
-  const count = await noAvailLocator.count();
-  const noAvailabilityText = count > 0 ? await noAvailLocator.first().textContent() : null;
+  // The "No availability..." message loads asynchronously after the calendar grid
+  // mounts, so reading it too early reads a false "nothing found" -> false positive.
+  // Read twice with a pause between to make sure the async fetch has actually settled.
+  await page.waitForTimeout(5000);
+  const firstRead = await readNoAvailabilityLabel(page);
+  await page.waitForTimeout(3000);
+  const secondRead = await readNoAvailabilityLabel(page);
 
-  if (!noAvailabilityText) {
+  if (firstRead !== secondRead) {
+    return { available: false, label: 'inconclusive read, deferring to next run' };
+  }
+
+  const label = firstRead;
+  if (!label) {
     return { available: true, label: 'today or this week' };
   }
 
-  const earliestDate = parseEarliestDate(noAvailabilityText.trim());
+  const earliestDate = parseEarliestDate(label);
   if (earliestDate && earliestDate <= CUTOFF) {
-    return { available: true, label: noAvailabilityText.trim() };
+    return { available: true, label };
   }
-  return { available: false, label: noAvailabilityText.trim() };
+  return { available: false, label };
 }
 
 async function sendText(body) {
