@@ -7,22 +7,39 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      - id: cutoff
+        name: Check cutoff
+        run: |
+          now=$(date -u +%s)
+          cutoff=$(date -u -d "2026-12-25T04:59:59Z" +%s)
+          if [ "$now" -gt "$cutoff" ]; then
+            echo "past=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "past=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.cutoff.outputs.past != 'true'
 
       - uses: actions/setup-node@v4
+        if: steps.cutoff.outputs.past != 'true'
         with:
           node-version: 20
 
       - run: npm install
+        if: steps.cutoff.outputs.past != 'true'
 
       - run: npx playwright install --with-deps chromium
+        if: steps.cutoff.outputs.past != 'true'
 
       - run: node check.js
+        if: steps.cutoff.outputs.past != 'true'
         env:
           TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
@@ -30,6 +47,7 @@ jobs:
           TWILIO_TO_NUMBER: ${{ secrets.TWILIO_TO_NUMBER }}
 
       - name: Commit state if changed
+        if: steps.cutoff.outputs.past != 'true'
         run: |
           if ! git diff --quiet -- state.json; then
             git config user.name "availability-bot"
@@ -38,3 +56,9 @@ jobs:
             git commit -m "update state"
             git push
           fi
+
+      - name: Disable workflow after cutoff
+        if: steps.cutoff.outputs.past == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow disable check-availability.yml
