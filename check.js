@@ -40,7 +40,10 @@ async function checkAvailability(page) {
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
 
-  await page.getByRole('grid').waitFor({ state: 'visible', timeout: 20000 });
+  // Square's calendar layout has changed before (month-grid vs collapsed week-view
+  // with no ARIA grid role at all), so wait on the "Today, <date>" heading instead
+  // of any specific calendar widget structure - it's been stable across both.
+  await page.getByRole('heading', { name: /^Today,/ }).waitFor({ state: 'visible', timeout: 20000 });
 
   // The "No availability..." message loads asynchronously after the calendar grid
   // mounts, so reading it too early reads a false "nothing found" -> false positive.
